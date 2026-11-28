@@ -3,7 +3,7 @@
 require_relative '../errors'
 require_relative '../firehose'
 
-require 'oxygene'
+require 'oxygene/cbor'
 require 'time'
 
 module Skyfall
