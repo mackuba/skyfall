@@ -14,6 +14,8 @@ Skyfall is a Ruby library for connecting to the *"[firehose](https://atproto.com
 
 Since version 0.5, Skyfall also supports connecting to [Jetstream](https://github.com/bluesky-social/jetstream/) sources, which serve the same kind of stream, but as JSON messages instead of CBOR. Jetstream v2 API is supported since version 0.8.
 
+Some of the lower-level decoding functionality (CAR, CBOR, CID etc.) has now been extracted to a separate gem called [Oxygene](https://tangled.org/mackuba.eu/oxygene), which Skyfall lists as a dependency.
+
 
 ## Installation
 
@@ -385,6 +387,15 @@ Pass the limit as a number in bytes to `:maxMessageSizeBytes` or `:max_message_s
 ```rb
 sky = Skyfall::Jetstream.new('nyc.firehose.stream', { max_message_size_bytes: 1_000_000 })
 ```
+
+### CBOR decoding
+
+Skyfall 0.9+ / Oxygene 0.2+ now includes a custom ATProto-specific CBOR/DRISL parser in pure Ruby, replacing the [cbor gem](https://github.com/cabo/cbor-ruby) with a native C module that was used earlier. The pure Ruby parser is almost as fast or slightly slower than the `cbor` gem when run on recent Ruby versions with YJIT enabled; however, it can be significantly slower (e.g. over 2x slower) when running without YJIT. Note that that difference is for the CBOR decoding itself, which is normally only a small fraction of the work involved in firehose processing.
+
+If performance matters to you, or you need to do some work where CBOR decoding is a significant % of the whole time spent, and you don't want to or can't use YJIT, you can optionally add the `cbor` gem explicitly to the `Gemfile` and require the opt-in `oxygene/cbor_native` module, which replaces the `Oxygene::CBOR` decoding methods with calls to the `cbor` gem. (But if performance matters to you, you should really be running the latest Ruby with YJIT enabled anyway. The `cbor_native` module should not be needed if you do have YJIT enabled, although you can always benchmark this for your specific use case.)
+
+The advantage of the pure Ruby parser, apart from getting rid of one dependency, is that it does more strict validation of the input to reject any CBOR not valid in ATProto, e.g. it checks that maps have only string keys that are correctly sorted, rejects float numbers, tag values other than CID, and so on. The `cbor` gem is a general CBOR decoder, which does not constrain the input to only valid DAG-CBOR/DRISL.
+
 
 ## Available servers
 
